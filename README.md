@@ -235,12 +235,17 @@ The same cache for local Xcode builds and every git worktree of the repository, 
 compiled on the default branch.
 
 ```sh
+cd your-app
 curl -fsSL https://warmbuild.dev/install.sh | sh   # or: sh install.sh from this repository
-~/.warmbuild/bin/warmbuild login       # GitHub device code, token in the Keychain
-cd your-app && ~/.warmbuild/bin/warmbuild start   # LaunchAgent + ~/.warmbuild/warmbuild.xcconfig
-export XCODE_XCCONFIG_FILE="$HOME/.warmbuild/warmbuild.xcconfig"   # for xcodebuild; restart Xcode once
-~/.warmbuild/bin/warmbuild status                      # hits, misses and MB of the last build
 ```
+
+One binary for Apple silicon or Intel (no Node.js needed), checked against its SHA-256. In a
+repository the installer signs in with a GitHub device code and runs `warmbuild start`: the
+LaunchAgent, `~/.warmbuild/warmbuild.xcconfig`, `XCODE_XCCONFIG_FILE` in launchd for Xcode, and
+(after asking) one line in `~/.zshrc` for xcodebuild in new shells. `start` then says whether CI
+has filled the cache for the repository and this Mac's Xcode, and `warmbuild run -- xcodebuild …`
+ends with what the cache saved (`warmbuild status` shows the last build). Swift files hit what CI
+compiled only on Xcode 27; on Xcode 26 only Clang modules do (see *Requirements*).
 
 For AI coding agents, `skills/warmbuild/SKILL.md` is a skill (copy it to `~/.claude/skills/warmbuild/`
 or a repository's `.claude/skills/warmbuild/`), and `skills/warmbuild/AGENTS-snippet.md` is the same

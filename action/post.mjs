@@ -55,6 +55,23 @@ const firstRunNote = (hits, counters) => {
   if (hits > 0 || counters.bytesUp === 0) return [];
   return ["This build filled the cache: the next builds of this code read what it compiled.", ""];
 };
+// A build that asked and found nothing, and may not write (a pull request, by default): the cache
+// holds nothing for this code yet. Said with what fills it, or the 0% reads as the cache failing.
+const emptyCacheNote = (hits, counters) => {
+  if (hits > 0 || counters.bytesUp > 0 || counters.kvMisses === 0) return [];
+  // A writer whose writes the quota refused has its own warning.
+  if (counters.deniedWrites > 0) return [];
+  const base = process.env.GITHUB_BASE_REF;
+  const branch = base ? `\`${base}\`` : "the default branch";
+  return [
+    "> [!NOTE]",
+    "> The cache is empty for this code, and this job only reads it, so nothing came from it.",
+    `> A push to ${branch} fills it, or **Fill the cache now** on the`,
+    "> [dashboard](https://warmbuild.dev/app/) starts that run right away. The next pull request",
+    "> reads what it compiled.",
+    "",
+  ];
+};
 if (s) {
   const hits = s.kvLocalHits + s.kvRemoteHits;
   const line = `hits ${hits}, misses ${s.kvMisses}, down ${mb(s.bytesDown)}, up ${mb(s.bytesUp)}, requests ${s.httpRequests}, lost writes ${s.lostWrites}`;
@@ -77,6 +94,7 @@ if (s) {
         `| ${hits} | ${s.kvMisses} | ${mb(s.bytesDown)} | ${mb(s.bytesUp)} | ${s.httpRequests} | ${s.lostWrites} |`,
         "",
         ...firstRunNote(hits, s),
+        ...emptyCacheNote(hits, s),
         "History per repository, trends and findings: [dashboard](https://warmbuild.dev/app/).",
         "",
       ].join("\n"),

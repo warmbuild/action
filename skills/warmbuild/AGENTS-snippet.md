@@ -1,9 +1,9 @@
 ## Warmbuild (Xcode compilation cache and test selection)
 
-This Mac may have the `warmbuild` CLI (`~/.warmbuild/bin/warmbuild`). It serves Xcode's compilation
+This Mac may have the `warmbuild` CLI. It serves Xcode's compilation
 cache from what CI built.
 
-- Not installed (`command -v warmbuild` and `~/.warmbuild/bin/warmbuild` both missing, or an Xcode
+- Not installed (`command -v warmbuild` finds nothing, or an Xcode
   warning "Builds can reuse CI's compiled code"): with the user's OK, run in the repository
   `curl -fsSL https://warmbuild.dev/install.sh | sh -s -- --add-to-path`
   (or `brew install warmbuild/tap/warmbuild`). Then `warmbuild login`: it prints a GitHub URL

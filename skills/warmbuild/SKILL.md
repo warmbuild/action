@@ -13,15 +13,13 @@ is optional: builds work the same without it.
 
 | Command | What it does |
 | --- | --- |
-| `curl -fsSL https://warmbuild.dev/install.sh \| sh` | Installs `~/.warmbuild/bin/warmbuild` (macOS, Node 22.15+), and in a repository also starts the cache. Without a terminal it does not sign in or edit the shell profile; it prints those steps. The daemon updates itself daily; `warmbuild update` does it now. |
+| `curl -fsSL https://warmbuild.dev/install.sh \| sh` | Installs `~/.warmbuild/bin/warmbuild`, linked as `~/.local/bin/warmbuild` (macOS; one binary, no Node.js needed), and in a repository also starts the cache. Without a terminal it does not sign in or edit the shell profile (for `~/.local/bin` on PATH and the `XCODE_XCCONFIG_FILE` line); it prints those steps. The daemon updates itself daily; `warmbuild update` does it now. |
 | `warmbuild login` | GitHub device flow: prints a URL and a code, then waits up to 15 minutes for the user to enter the code in a browser. Run it in the background (or let the user run it) and show them both. Stores a read-only token in the macOS Keychain. |
 | `warmbuild start` | In a repository: starts the cache server (LaunchAgent), writes `~/.warmbuild/warmbuild.xcconfig`, and maps every worktree of the repository the way CI maps its checkout, so builds in any worktree (also several at once) share CI's keys. Once per repository. |
 | `warmbuild stop` | Stops the server and empties the xcconfig; builds then run without the cache. |
 | `warmbuild wait [--timeout <s>]` | Blocks until the cache serves builds: exit 0 ready, 124 still not ready after the timeout (default 900 s), 1 at once when the cache is off. `warmbuild wait && xcodebuild …`. |
 | `warmbuild link [dir]` | Links the repository at `dir` (default `.`) too, and points `/tmp/warmbuild/src` at this checkout. `#filePath` and the debugger resolve through that link; the daemon also moves it to the checkout of each `xcodebuild` it sees start. |
-| `warmbuild run -- xcodebuild …` | One build with its own short-lived server, without the LaunchAgent. |
-
-`warmbuild` may not be on PATH; `~/.warmbuild/bin/warmbuild` is the same command.
+| `warmbuild run -- xcodebuild …` | One build with its own short-lived server, without the LaunchAgent. Ends with a line on stderr such as `warmbuild: 1,840 of 1,871 compile tasks from the cache, about −4 min (estimate)`. |
 
 `start --quiet` and `stop --quiet` print one line (`Warmbuild: on (read-only)`, `Warmbuild: off`, …).
 Exit codes for every command: 0 ok, 1 error (`status`: off), 2 wrong command line, 124 gave up
