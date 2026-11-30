@@ -55,7 +55,7 @@ projects, the last build of all worktrees together and each worktree's own last 
 | Field | |
 | --- | --- |
 | `schemaVersion`, `generatedAt` | `1`; when the report was made (ms) |
-| `running`, `pid` | the server answers and the xcconfig points at it; the daemon's pid or `null` |
+| `running`, `server`, `pid` | the xcconfig points at the daemon's server; `server` is `answers`, `slow` (running but slow to answer on a busy Mac, still on), `starting` or `off`; the daemon's pid or `null` |
 | `version`, `xcconfig` | the CLI version; the xcconfig's path |
 | `mode` | `read-only` or `read-write` |
 | `account`, `tokenExpiresAt` | signed-in account, or `null` |
@@ -91,7 +91,8 @@ xcodebuild test … $(warmbuild tests --changed)
   when everything runs, `^$` when nothing is reached):
   `p=$(warmbuild tests --changed --format swift); swift test ${p:+--filter "$p"}`.
 - `--base <ref>`, `--depth 2`, `--max-files 40`, `--ignore <regex>`, `--always Target[/Suite]`
-  (always run), `--no-hints` (skip recent default-branch failures, which come from Warmbuild).
+  (always run), `--no-hints` (skip the suites that failed or flaked on the default branch lately,
+  which Warmbuild adds by default when signed in).
 
 ## CI reports
 
@@ -105,11 +106,12 @@ repository defaults to the checkout's GitHub origin; `--repo owner/name` overrid
 | `warmbuild report [--job <id>]` | one job (default newest): time per category, targets by compile time with cache hits and misses, slowest tasks and tests |
 | `warmbuild findings` | the dashboard's findings with estimated time per job |
 | `warmbuild insights [--local]` | which module recompiles most and pulls others with it, and which of its parts could move into a package (share of pull requests spared, time saved) |
-| `warmbuild tests --slow\|--flaky\|--failing [--limit <n>]` | the slowest tests, tests that passed only on a retry, or tests that failed every run, over recent CI jobs |
-| `warmbuild why-miss <target> [--jobs <n>]` | a target's hits and misses across recent jobs, and which of Xcode, runner, ref, event and commit differ from the last job without misses; it cannot see inside cache keys |
+| `warmbuild tests --slow\|--flaky\|--failing [--limit <n>]` | the slowest tests, tests that passed on a retry or failed in some jobs and passed in others, or tests that failed every run of a job, over recent CI jobs |
+| `warmbuild why-miss [<target>] [--jobs <n>]` | a target's hits and misses across recent jobs, and which of Xcode, runner, ref, event and commit differ from the last job without misses; it cannot see inside cache keys. Without a target: the newest job's target whose misses cost the most compile time (`candidates` lists the next ones) |
 
 No shell? Use the MCP server: the same CI report data, read-only, as the tools `list_repositories`,
-`latest_ci_report`, `why_cache_miss`, `tests`, `pr_test_selection` and `build_insights` at
+`latest_ci_report`, `why_cache_miss`, `tests`, `pr_test_selection` and `build_insights`, plus
+`ci_checkup` (where any public repository's macOS minutes on GitHub Actions go, no install), at
 `https://mcp.warmbuild.dev/mcp` (remote, Streamable HTTP, GitHub sign-in; the user
 adds it to the client).
 
