@@ -9,14 +9,32 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { selectTests } from "./test-selection.mjs";
+import { typecheckLines } from "./typecheck-settings.mjs";
+import {
+  append,
+  disable,
+  input,
+  isPullRequest,
+  output,
+  state,
+  workspaceInput,
+} from "./workflow-commands.mjs";
+
+// Unix socket paths are limited to about 100 bytes.
+const MAX_SOCKET_HOME_LENGTH = 80;
+// A restore that takes this long would cost more than resolving the packages does.
+const PACKAGE_RESTORE_TIMEOUT_MS = 90_000;
 
 const here = import.meta.dirname;
 const client = join(here, "client", "warmbuild.mjs");
 const temp = process.env.RUNNER_TEMP ?? "/tmp";
 const home = join(temp, "warmbuild");
 const paths = {
-  // Unix socket paths are limited to about 100 bytes.
-  socket: home.length < 80 ? join(home, "warmbuild.sock") : `/tmp/warmbuild-${process.pid}.sock`,
+  socket:
+    home.length < MAX_SOCKET_HOME_LENGTH
+      ? join(home, "warmbuild.sock")
+      : `/tmp/warmbuild-${process.pid}.sock`,
   dir: join(home, "store"),
   cas: join(home, "cas"),
   pid: join(home, "warmbuild.pid"),
@@ -25,108 +43,23 @@ const paths = {
   xcconfig: join(home, "warmbuild.xcconfig"),
 };
 
-const input = (name) => (process.env[`INPUT_${name.toUpperCase()}`] ?? "").trim();
-const append = (file, line) => {
-  try {
-    // One line per entry: a newline in a value (a test name from a pull request) would start
-    // another output or environment variable.
-    appendFileSync(process.env[file], `${String(line).replace(/[\r\n]+/g, " ")}\n`);
-  } catch {}
-};
-const output = (name, value) => append("GITHUB_OUTPUT", `${name}=${value}`);
-const state = (name, value) => append("GITHUB_STATE", `${name}=${value}`);
-
-// Any failure here leaves the build as it was: no settings, a warning, exit 0.
-const disable = (why) => {
-  console.log(`::warning title=Warmbuild::${why}; building without the cache`);
-  output("enabled", "false");
-  process.exit(0);
-};
 process.on("uncaughtException", (e) => disable(`setup failed: ${e?.message ?? e}`));
 
 mkdirSync(home, { recursive: true });
 state("started", String(Date.now()));
 state("url", input("url"));
-state("workspace", input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd());
+state("workspace", workspaceInput());
 state("packages", input("packages") || "true");
 state("report", input("report") || "true");
 state("report-budget", input("report-budget") || "90");
 
-// Test selection, on pull requests only: the default branch runs everything and catches what a
-// pull request skipped. Any failure here runs every test.
-function selectTests() {
-  if (input("select-tests") !== "true") return;
-  try {
-    trySelectTests();
-  } catch (e) {
-    console.log(
-      `::warning title=Warmbuild::test selection failed (${e?.message ?? e}); every test runs`,
-    );
-    output("tests", "all");
-  }
-}
-
-function trySelectTests() {
-  const pullRequest = (process.env.GITHUB_EVENT_NAME ?? "").startsWith("pull_request");
-  const everything = (why) => {
-    console.log(`Warmbuild: every test runs (${why})`);
-    output("tests", "all");
-    output("only-testing", "");
-    output("swift-filter", "");
-    append("GITHUB_ENV", "WARMBUILD_ONLY_TESTING=");
-  };
-  if (!pullRequest) return everything("not a pull request");
-  const lines = (name) =>
-    input(name)
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-  const selectionFile = join(home, "selection.json");
-  const r = spawnSync(
-    process.execPath,
-    [
-      client,
-      "tests",
-      "--repo",
-      input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd(),
-      "--format",
-      "json",
-      "--out",
-      selectionFile,
-      ...(input("url") ? ["--url", input("url")] : []),
-      "--sample",
-      input("select-tests-sample") || "0.05",
-      // `--flag=value`: a value that starts with "-" would be read as another flag.
-      ...lines("select-tests-ignore").map((pattern) => `--ignore=${pattern}`),
-      ...lines("select-tests-always").map((id) => `--always=${id}`),
-      ...(input("select-tests-scheme") ? ["--scheme", input("select-tests-scheme")] : []),
-      ...(process.env.GITHUB_STEP_SUMMARY ? ["--summary", process.env.GITHUB_STEP_SUMMARY] : []),
-    ],
-    { encoding: "utf8", env, timeout: 120_000, maxBuffer: 64 * 1024 * 1024 },
-  );
-  if (r.stderr?.trim()) console.log(r.stderr.trim());
-  let s;
-  try {
-    s = JSON.parse(r.stdout);
-  } catch {
-    return everything(`selection failed${r.status ? ` (exit ${r.status})` : ""}`);
-  }
-  append("GITHUB_ENV", `WARMBUILD_SELECTION=${selectionFile}`);
-  if (s.all) return everything(s.reason);
-  const args = s.xcodebuild.join(" ");
-  output("tests", s.xcodebuildTests ?? (s.ids.length ? "some" : "none"));
-  output("only-testing", args);
-  output("swift-filter", s.swiftFilter ?? "");
-  append("GITHUB_ENV", `WARMBUILD_ONLY_TESTING=${args}`);
-}
-
 const token = input("token");
 if (token) console.log(`::add-mask::${token}`);
 
-// GitHub gives a pull request from a fork no OIDC token and no secrets, so there is nothing to
-// sign in with. Said once, as a notice (nothing is wrong), instead of a failed request per lookup.
+// A fork's pull request gets no OIDC token and no secrets: one notice instead of a failed request
+// per lookup.
 function isForkPullRequest() {
-  if (!(process.env.GITHUB_EVENT_NAME ?? "").startsWith("pull_request")) return false;
+  if (!isPullRequest()) return false;
   try {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     return event.pull_request?.head?.repo?.full_name !== event.pull_request?.base?.repo?.full_name;
@@ -153,10 +86,8 @@ function skipWithoutCredentials() {
 }
 skipWithoutCredentials();
 
-// A checkout below the workspace (actions/checkout `path:`) needs the `workspace` input: without
-// it the Swift package pins and the CI report look in the wrong folder and find nothing.
 function warnAboutMisplacedWorkspace() {
-  const workspace = input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd();
+  const workspace = workspaceInput();
   if (existsSync(join(workspace, ".git"))) return;
   const why = `no git checkout at ${workspace}; if actions/checkout used \`path:\`, set the Action's \`workspace:\` input to that folder, or the Swift package cache and the CI report find nothing`;
   console.log(`::warning title=Warmbuild::${why}`);
@@ -168,7 +99,7 @@ const env = {
   ...(input("build") ? { WARMBUILD_BUILD: input("build") } : {}),
 };
 const common = ["--socket", paths.socket];
-selectTests();
+selectTests({ client, home, env });
 
 const out = openSync(paths.log, "a");
 const start = spawnSync(
@@ -204,16 +135,7 @@ if (start.status !== 0) {
 
 const flags = spawnSync(
   process.execPath,
-  [
-    client,
-    "flags",
-    ...common,
-    "--cas-path",
-    paths.cas,
-    "--workspace",
-    input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd(),
-    "--link",
-  ],
+  [client, "flags", ...common, "--cas-path", paths.cas, "--workspace", workspaceInput(), "--link"],
   {
     encoding: "utf8",
   },
@@ -223,45 +145,6 @@ if (flags.stderr.trim()) console.log(`::warning title=Warmbuild::${flags.stderr.
 
 const previous = process.env.XCODE_XCCONFIG_FILE;
 
-// Pull requests only: the compiler's type-check timers in the targets the pull request changes
-// (`warmbuild typecheck plan` says why only there). Any failure leaves the settings as they were.
-function typecheckLines() {
-  if (
-    !(process.env.GITHUB_EVENT_NAME ?? "").startsWith("pull_request") ||
-    input("typecheck") === "false"
-  )
-    return [];
-  try {
-    const planFile = join(home, "typecheck.json");
-    const r = spawnSync(
-      process.execPath,
-      [
-        client,
-        "typecheck",
-        "plan",
-        "--repo",
-        input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd(),
-        "--out",
-        planFile,
-        "--threshold",
-        input("typecheck-threshold") || "100",
-        "--warn",
-        input("typecheck-warn") || "1000",
-        "--max-files",
-        input("typecheck-max-files") || "60",
-        ...(previous ? ["--previous-xcconfig", previous] : []),
-      ],
-      { encoding: "utf8", env, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 },
-    );
-    if (r.stderr?.trim()) console.log(r.stderr.trim());
-    if (r.status !== 0) return [];
-    append("GITHUB_ENV", `WARMBUILD_TYPECHECK=${planFile}`);
-    return r.stdout.split("\n").filter((l) => l.trim());
-  } catch (e) {
-    console.log(`Warmbuild: type-check timing off (${e?.message ?? e})`);
-    return [];
-  }
-}
 const lines = flags.stdout
   .split("\n")
   .filter(Boolean)
@@ -271,15 +154,22 @@ const lines = flags.stdout
   });
 writeFileSync(
   paths.xcconfig,
-  [...(previous ? [`#include "${previous}"`] : []), ...lines, ...typecheckLines(), ""].join("\n"),
+  [
+    ...(previous ? [`#include "${previous}"`] : []),
+    ...lines,
+    ...typecheckLines({ client, home, env, previous }),
+    "",
+  ].join("\n"),
 );
 
-// SourcePackages, before xcodebuild resolves them. A restore that takes this long would cost
-// more than resolving does.
 if (input("packages") !== "false") {
-  const workspace = input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd();
+  const workspace = workspaceInput();
   const restore = ["packages", "restore", "--url", input("url"), "--workspace", workspace];
-  spawnSync(process.execPath, [client, ...restore], { env, stdio: "inherit", timeout: 90_000 });
+  spawnSync(process.execPath, [client, ...restore], {
+    env,
+    stdio: "inherit",
+    timeout: PACKAGE_RESTORE_TIMEOUT_MS,
+  });
 }
 
 append("GITHUB_ENV", `XCODE_XCCONFIG_FILE=${paths.xcconfig}`);

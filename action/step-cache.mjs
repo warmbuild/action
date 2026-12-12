@@ -3,11 +3,6 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-// The step-cache step: keys a CI step (swift test, a package build) by the files it reads, asks
-// Warmbuild whether those inputs passed before, and runs the step's command unless they did. A
-// skip is always announced; when the key cannot be computed or Warmbuild cannot answer, the
-// command runs. The Action's post step reports a pass, so the next job with these inputs skips.
-
 const client = join(import.meta.dirname, "client", "warmbuild.mjs");
 const input = (name) => (process.env[`INPUT_${name}`] ?? "").trim();
 const append = (file, line) => {
@@ -21,7 +16,6 @@ const output = (name, value) => append("GITHUB_OUTPUT", `${name}=${value}`);
 // Values the workflow writes go as `--flag=value`: as a separate word, a value that starts with
 // "-" (every -only-testing / -skip-testing argument) is read as another flag and the command fails.
 
-// What the plan says; null when the client could not plan.
 const planned = (stdout) => {
   try {
     return JSON.parse(stdout.trim().split("\n").pop());
@@ -37,7 +31,6 @@ if (!name || !command.trim()) {
   process.exit(1);
 }
 
-// One plan file per step name, so two cached steps of a job keep their own.
 const directory = join(process.env.RUNNER_TEMP ?? "/tmp", "warmbuild", "steps");
 const planFile = join(
   directory,

@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The cache never fails a job, not even on the way out.
 process.on("uncaughtException", (e) => {
   console.log(`Warmbuild: ${e?.message ?? e}`);
   process.exit(0);
@@ -13,10 +12,8 @@ const state = (name) => process.env[`STATE_${name}`] ?? "";
 const pid = state("pid");
 if (!pid) process.exit(0);
 
-// Waits for the uploads, then the server reports the build.
 spawnSync(process.execPath, [client, "stop", "--pid", pid], { stdio: "inherit", timeout: 170_000 });
 
-// SourcePackages for the next fresh runner: once per set of pins, after the build's own uploads.
 if (state("packages") !== "false" && state("url")) {
   const token = (process.env.INPUT_TOKEN ?? "").trim();
   const build = (process.env.INPUT_BUILD ?? "").trim();
@@ -44,22 +41,16 @@ try {
 }
 
 const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
-// The share of Xcode's cache lookups that hit, for the summary's heading; none without lookups.
 const hitShare = (hits, misses) => {
   if (hits + misses === 0) return "";
   return ` · ${Math.round((hits / (hits + misses)) * 100)}% of compile tasks from the cache`;
 };
-// A build that only filled the cache: nothing hit, and what it compiled went up. Said, so a first
-// run's 0% reads as the start, not as the cache failing.
 const firstRunNote = (hits, counters) => {
   if (hits > 0 || counters.bytesUp === 0) return [];
   return ["This build filled the cache: the next builds of this code read what it compiled.", ""];
 };
-// A build that asked and found nothing, and may not write (a pull request, by default): the cache
-// holds nothing for this code yet. Said with what fills it, or the 0% reads as the cache failing.
 const emptyCacheNote = (hits, counters) => {
   if (hits > 0 || counters.bytesUp > 0 || counters.kvMisses === 0) return [];
-  // A writer whose writes the quota refused has its own warning.
   if (counters.deniedWrites > 0) return [];
   const base = process.env.GITHUB_BASE_REF;
   const branch = base ? `\`${base}\`` : "the default branch";
@@ -77,8 +68,6 @@ if (s) {
   const line = `hits ${hits}, misses ${s.kvMisses}, down ${mb(s.bytesDown)}, up ${mb(s.bytesUp)}, requests ${s.httpRequests}, lost writes ${s.lostWrites}`;
   console.log(`Warmbuild: ${line}`);
   console.log(JSON.stringify(s));
-  // A writer refused writes only when the account's storage quota is used up: the build passes,
-  // but the next one gets nothing new from it. Said where the job's page shows it.
   if (s.deniedWrites > 0) {
     const why = "the storage quota is used up, so this build's results were not saved";
     console.log(`::warning title=Warmbuild::${why}. See https://warmbuild.dev/app/`);
@@ -101,7 +90,6 @@ if (s) {
     );
   }
 }
-// Where the job's time went, from the logs and result bundles Xcode wrote since the main step.
 if (state("report") !== "false") {
   const budget = String(Number(state("report-budget")) >= 0 ? Number(state("report-budget")) : 90);
   spawnSync(

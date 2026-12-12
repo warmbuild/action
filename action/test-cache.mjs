@@ -2,10 +2,6 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The test-cache step: keys the test targets build-for-testing produced, asks Warmbuild which
-// passed before, and hands test-without-building the arguments that leave those out. Any failure
-// runs every test the workflow would have run.
-
 const client = join(import.meta.dirname, "client", "warmbuild.mjs");
 const input = (name) => (process.env[`INPUT_${name}`] ?? "").trim();
 const append = (file, line) => {
