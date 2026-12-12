@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const here = import.meta.dirname;
@@ -51,13 +59,15 @@ function selectTests() {
   try {
     trySelectTests();
   } catch (e) {
-    console.log(`::warning title=Warmbuild::test selection failed (${e?.message ?? e}); every test runs`);
+    console.log(
+      `::warning title=Warmbuild::test selection failed (${e?.message ?? e}); every test runs`,
+    );
     output("tests", "all");
   }
 }
 
 function trySelectTests() {
-  const pullRequest = /^pull_request/.test(process.env.GITHUB_EVENT_NAME ?? "");
+  const pullRequest = (process.env.GITHUB_EVENT_NAME ?? "").startsWith("pull_request");
   const everything = (why) => {
     console.log(`Warmbuild: every test runs (${why})`);
     output("tests", "all");
@@ -66,7 +76,11 @@ function trySelectTests() {
     append("GITHUB_ENV", "WARMBUILD_ONLY_TESTING=");
   };
   if (!pullRequest) return everything("not a pull request");
-  const lines = (name) => input(name).split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = (name) =>
+    input(name)
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
   const selectionFile = join(home, "selection.json");
   const r = spawnSync(
     process.execPath,
@@ -112,7 +126,7 @@ if (token) console.log(`::add-mask::${token}`);
 // GitHub gives a pull request from a fork no OIDC token and no secrets, so there is nothing to
 // sign in with. Said once, as a notice (nothing is wrong), instead of a failed request per lookup.
 function isForkPullRequest() {
-  if (!/^pull_request/.test(process.env.GITHUB_EVENT_NAME ?? "")) return false;
+  if (!(process.env.GITHUB_EVENT_NAME ?? "").startsWith("pull_request")) return false;
   try {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     return event.pull_request?.head?.repo?.full_name !== event.pull_request?.base?.repo?.full_name;
@@ -124,7 +138,8 @@ function isForkPullRequest() {
 function skipWithoutCredentials() {
   if (token || process.env.ACTIONS_ID_TOKEN_REQUEST_URL) return;
   if (isForkPullRequest()) {
-    const why = "fork pull request: GitHub gives it no OIDC token, so this build runs without the cache";
+    const why =
+      "fork pull request: GitHub gives it no OIDC token, so this build runs without the cache";
     console.log(`::notice title=Warmbuild::${why}`);
     const summary = `### Warmbuild\n\nNot used: ${why}. Pushes to the default branch fill the cache.\n`;
     appendFileSync(process.env.GITHUB_STEP_SUMMARY ?? "/dev/null", summary);
@@ -132,7 +147,9 @@ function skipWithoutCredentials() {
     output("tests", "all");
     process.exit(0);
   }
-  disable("the job has no OIDC token: add `permissions: id-token: write` to the job (or the workflow), or pass a `token` input");
+  disable(
+    "the job has no OIDC token: add `permissions: id-token: write` to the job (or the workflow), or pass a `token` input",
+  );
 }
 skipWithoutCredentials();
 
@@ -156,7 +173,21 @@ selectTests();
 const out = openSync(paths.log, "a");
 const start = spawnSync(
   process.execPath,
-  [client, "start", ...common, "--dir", paths.dir, "--url", input("url"), "--stats", paths.stats, "--pid", paths.pid, "--log", paths.log],
+  [
+    client,
+    "start",
+    ...common,
+    "--dir",
+    paths.dir,
+    "--url",
+    input("url"),
+    "--stats",
+    paths.stats,
+    "--pid",
+    paths.pid,
+    "--log",
+    paths.log,
+  ],
   { env, stdio: ["ignore", out, out], timeout: 60_000 },
 );
 closeSync(out);
@@ -164,13 +195,29 @@ state("pid", paths.pid);
 state("stats", paths.stats);
 state("log", paths.log);
 if (start.status !== 0) {
-  spawnSync(process.execPath, [client, "stop", "--pid", paths.pid], { stdio: "ignore", timeout: 30_000 });
+  spawnSync(process.execPath, [client, "stop", "--pid", paths.pid], {
+    stdio: "ignore",
+    timeout: 30_000,
+  });
   disable(`the cache server did not start (see ${paths.log})`);
 }
 
-const flags = spawnSync(process.execPath, [client, "flags", ...common, "--cas-path", paths.cas, "--workspace", input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd(), "--link"], {
-  encoding: "utf8",
-});
+const flags = spawnSync(
+  process.execPath,
+  [
+    client,
+    "flags",
+    ...common,
+    "--cas-path",
+    paths.cas,
+    "--workspace",
+    input("workspace") || process.env.GITHUB_WORKSPACE || process.cwd(),
+    "--link",
+  ],
+  {
+    encoding: "utf8",
+  },
+);
 if (flags.status !== 0) disable("could not compute the xcodebuild settings");
 if (flags.stderr.trim()) console.log(`::warning title=Warmbuild::${flags.stderr.trim()}`);
 
@@ -179,7 +226,11 @@ const previous = process.env.XCODE_XCCONFIG_FILE;
 // Pull requests only: the compiler's type-check timers in the targets the pull request changes
 // (`warmbuild typecheck plan` says why only there). Any failure leaves the settings as they were.
 function typecheckLines() {
-  if (!/^pull_request/.test(process.env.GITHUB_EVENT_NAME ?? "") || input("typecheck") === "false") return [];
+  if (
+    !(process.env.GITHUB_EVENT_NAME ?? "").startsWith("pull_request") ||
+    input("typecheck") === "false"
+  )
+    return [];
   try {
     const planFile = join(home, "typecheck.json");
     const r = spawnSync(
@@ -218,7 +269,10 @@ const lines = flags.stdout
     const at = setting.indexOf("=");
     return `${setting.slice(0, at)} = ${setting.slice(at + 1)}`;
   });
-writeFileSync(paths.xcconfig, [...(previous ? [`#include "${previous}"`] : []), ...lines, ...typecheckLines(), ""].join("\n"));
+writeFileSync(
+  paths.xcconfig,
+  [...(previous ? [`#include "${previous}"`] : []), ...lines, ...typecheckLines(), ""].join("\n"),
+);
 
 // SourcePackages, before xcodebuild resolves them. A restore that takes this long would cost
 // more than resolving does.
@@ -232,4 +286,6 @@ append("GITHUB_ENV", `XCODE_XCCONFIG_FILE=${paths.xcconfig}`);
 output("enabled", "true");
 output("xcconfig", paths.xcconfig);
 output("stats", paths.stats);
-console.log(`Warmbuild: cache server on ${paths.socket}; xcodebuild picks it up through XCODE_XCCONFIG_FILE`);
+console.log(
+  `Warmbuild: cache server on ${paths.socket}; xcodebuild picks it up through XCODE_XCCONFIG_FILE`,
+);

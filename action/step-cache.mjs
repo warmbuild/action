@@ -39,7 +39,10 @@ if (!name || !command.trim()) {
 
 // One plan file per step name, so two cached steps of a job keep their own.
 const directory = join(process.env.RUNNER_TEMP ?? "/tmp", "warmbuild", "steps");
-const planFile = join(directory, `${createHash("sha256").update(name).digest("hex").slice(0, 16)}.json`);
+const planFile = join(
+  directory,
+  `${createHash("sha256").update(name).digest("hex").slice(0, 16)}.json`,
+);
 
 let decision = null;
 try {
@@ -68,9 +71,14 @@ try {
   );
   if (r.stderr?.trim()) console.log(r.stderr.trim());
   decision = planned(r.stdout ?? "");
-  if (!decision) console.log(`::warning title=Warmbuild::step cache unavailable (exit ${r.status ?? r.signal}); ${name} runs`);
+  if (!decision)
+    console.log(
+      `::warning title=Warmbuild::step cache unavailable (exit ${r.status ?? r.signal}); ${name} runs`,
+    );
 } catch (e) {
-  console.log(`::warning title=Warmbuild::step cache unavailable (${e?.message ?? e}); ${name} runs`);
+  console.log(
+    `::warning title=Warmbuild::step cache unavailable (${e?.message ?? e}); ${name} runs`,
+  );
 }
 
 output("key", decision?.key ?? "");
@@ -82,12 +90,25 @@ if (decision && decision.run === false) {
 }
 
 const started = Date.now();
-const run = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", command], { stdio: "inherit" });
+const run = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", command], {
+  stdio: "inherit",
+});
 const exitCode = run.status ?? 1;
 if (decision?.key) {
   spawnSync(
     process.execPath,
-    [client, "test-cache", "step", "record", "--plan", planFile, "--exit-code", String(exitCode), "--duration-ms", String(Date.now() - started)],
+    [
+      client,
+      "test-cache",
+      "step",
+      "record",
+      "--plan",
+      planFile,
+      "--exit-code",
+      String(exitCode),
+      "--duration-ms",
+      String(Date.now() - started),
+    ],
     { stdio: "inherit", timeout: 60_000 },
   );
 }

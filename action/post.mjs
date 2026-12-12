@@ -125,6 +125,9 @@ if (state("report") !== "false") {
 }
 
 if (log && existsSync(log)) {
-  const errors = readFileSync(log, "utf8").split("\n").filter((l) => /\b(ERROR|WARN)\b/.test(l)).slice(-5);
+  const errors = readFileSync(log, "utf8")
+    .split("\n")
+    .filter((l) => /\b(ERROR|WARN)\b/.test(l))
+    .slice(-5);
   for (const l of errors) console.log(`Warmbuild log: ${l}`);
 }

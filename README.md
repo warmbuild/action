@@ -13,7 +13,7 @@ commits and every run are public in [warmbuild/bench](https://github.com/warmbui
 
 ```yaml
 permissions:
-  id-token: write   # the Action signs in with GitHub's OIDC token
+  id-token: write # the Action signs in with GitHub's OIDC token
   contents: read
 jobs:
   build:
@@ -72,9 +72,9 @@ and named. A Simulator still running keeps the CPUs busy and slows `xcresulttool
 at the end of the test step:
 
 ```yaml
-      - run: |
-          xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 17'
-          xcrun simctl shutdown all
+- run: |
+    xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 17'
+    xcrun simctl shutdown all
 ```
 
 The summary also says:
@@ -94,12 +94,12 @@ everything, so the default branch catches anything selection skipped. Pass the a
 `xcodebuild test` (or `swift test --filter` for a package):
 
 ```yaml
-      - uses: warmbuild/action@v1
-        id: warmbuild
-        with:
-          select-tests: true
-      - if: steps.warmbuild.outputs.tests != 'none'
-        run: xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' $WARMBUILD_ONLY_TESTING
+- uses: warmbuild/action@v1
+  id: warmbuild
+  with:
+    select-tests: true
+- if: steps.warmbuild.outputs.tests != 'none'
+  run: xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' $WARMBUILD_ONLY_TESTING
 ```
 
 The Action compares the pull request with its base branch and reads the Swift files below each
@@ -126,19 +126,19 @@ after their directory (`…Tests`).
 The job summary lists what ran and why; the dashboard shows tests run, minutes saved and misses
 (default-branch failures in a test a merged pull request skipped).
 
-| Selection input | Default | |
-| --- | --- | --- |
-| `select-tests` | `false` | `true` selects tests on pull requests |
-| `select-tests-ignore` | none | Paths that never affect tests, one regular expression per line |
-| `select-tests-always` | none | Targets or `Target/Suite` ids to run on every pull request |
-| `select-tests-sample` | `0.05` | Share of the other test files to run anyway |
-| `select-tests-scheme` | none | The scheme `xcodebuild test` runs; `only-testing` names only its test targets (default: every test target of the project) |
+| Selection input       | Default |                                                                                                                           |
+| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `select-tests`        | `false` | `true` selects tests on pull requests                                                                                     |
+| `select-tests-ignore` | none    | Paths that never affect tests, one regular expression per line                                                            |
+| `select-tests-always` | none    | Targets or `Target/Suite` ids to run on every pull request                                                                |
+| `select-tests-sample` | `0.05`  | Share of the other test files to run anyway                                                                               |
+| `select-tests-scheme` | none    | The scheme `xcodebuild test` runs; `only-testing` names only its test targets (default: every test target of the project) |
 
-| Selection output | |
-| --- | --- |
-| `tests` | `all`, `some` or `none` |
-| `only-testing` | `-only-testing:Target/Suite …` for xcodebuild (empty when everything runs), also `$WARMBUILD_ONLY_TESTING` |
-| `swift-filter` | the same as a `swift test --filter` pattern |
+| Selection output |                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `tests`          | `all`, `some` or `none`                                                                                    |
+| `only-testing`   | `-only-testing:Target/Suite …` for xcodebuild (empty when everything runs), also `$WARMBUILD_ONLY_TESTING` |
+| `swift-filter`   | the same as a `swift test --filter` pattern                                                                |
 
 On a Mac, `warmbuild tests --changed` prints the same arguments for the working tree:
 `xcodebuild test … $(warmbuild tests --changed)`.
@@ -151,14 +151,14 @@ again; the job summary says which run it reused. Add the `test-cache` step betwe
 `build-for-testing` and `test-without-building`:
 
 ```yaml
-      - run: xcodebuild build-for-testing -scheme App -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd"
-      - uses: warmbuild/action/test-cache@v1
-        id: tests
-        with:
-          derived-data: ${{ runner.temp }}/dd
-          destination: id=${{ env.UDID }}
-      - if: steps.tests.outputs.tests != 'none'
-        run: xcodebuild test-without-building -scheme App -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" $WARMBUILD_ONLY_TESTING
+- run: xcodebuild build-for-testing -scheme App -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd"
+- uses: warmbuild/action/test-cache@v1
+  id: tests
+  with:
+    derived-data: ${{ runner.temp }}/dd
+    destination: id=${{ env.UDID }}
+- if: steps.tests.outputs.tests != 'none'
+  run: xcodebuild test-without-building -scheme App -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" $WARMBUILD_ONLY_TESTING
 ```
 
 `WARMBUILD_ONLY_TESTING` then holds test selection's arguments, the step's `args` and a
@@ -168,15 +168,15 @@ test. Results from the default branch count for every job, a pull request's only
 runs. `cache-tests: false` or `[warmbuild full tests]` in the commit message (or a pull request's
 title or body) runs everything; passes are still recorded.
 
-| Test cache input | Default | |
-| --- | --- | --- |
-| `derived-data` | none | The `-derivedDataPath` of build-for-testing |
-| `xctestrun` | newest | The `.xctestrun`, when there are several |
-| `destination` | required | The `-destination` the tests run on (its runtime and device type are part of each key) |
-| `args` | none | The workflow's own `-only-testing` / `-skip-testing` arguments |
-| `cache-tests` | `true` | `false` runs every target |
-| `extra-key` | none | Anything else that changes results, made part of every key |
-| `workspace` | the workspace | The checkout, when elsewhere |
+| Test cache input | Default       |                                                                                        |
+| ---------------- | ------------- | -------------------------------------------------------------------------------------- |
+| `derived-data`   | none          | The `-derivedDataPath` of build-for-testing                                            |
+| `xctestrun`      | newest        | The `.xctestrun`, when there are several                                               |
+| `destination`    | required      | The `-destination` the tests run on (its runtime and device type are part of each key) |
+| `args`           | none          | The workflow's own `-only-testing` / `-skip-testing` arguments                         |
+| `cache-tests`    | `true`        | `false` runs every target                                                              |
+| `extra-key`      | none          | Anything else that changes results, made part of every key                             |
+| `workspace`      | the workspace | The checkout, when elsewhere                                                           |
 
 ### Package tests and package builds
 
@@ -189,22 +189,22 @@ passed in. When the key cannot be computed (no Swift, an unpinned remote depende
 the checkout) or Warmbuild cannot answer, the command runs.
 
 ```yaml
-      - uses: warmbuild/action/step-cache@v1
-        with:
-          name: Core package tests
-          package-path: Packages/Core
-          run: swift test --package-path Packages/Core
+- uses: warmbuild/action/step-cache@v1
+  with:
+    name: Core package tests
+    package-path: Packages/Core
+    run: swift test --package-path Packages/Core
 ```
 
-| Step cache input | Default | |
-| --- | --- | --- |
-| `name` | required | The step's name in the summary and the dashboard; part of the key |
-| `run` | required | The command (bash); part of the key |
-| `package-path` | none | The Swift package it builds; its local dependencies are added |
-| `paths` | none | Other files and directories it reads, one per line |
-| `destination` | the runner | The `-destination` of an xcodebuild step |
-| `cache-steps` | `true` | `false` runs the command (a pass is still recorded) |
-| `extra-key` | none | Anything else that changes the result |
+| Step cache input | Default    |                                                                   |
+| ---------------- | ---------- | ----------------------------------------------------------------- |
+| `name`           | required   | The step's name in the summary and the dashboard; part of the key |
+| `run`            | required   | The command (bash); part of the key                               |
+| `package-path`   | none       | The Swift package it builds; its local dependencies are added     |
+| `paths`          | none       | Other files and directories it reads, one per line                |
+| `destination`    | the runner | The `-destination` of an xcodebuild step                          |
+| `cache-steps`    | `true`     | `false` runs the command (a pass is still recorded)               |
+| `extra-key`      | none       | Anything else that changes the result                             |
 
 Outputs: `ran` (`true` or `false`) and `key`.
 
@@ -245,7 +245,7 @@ LaunchAgent, `~/.warmbuild/warmbuild.xcconfig`, `XCODE_XCCONFIG_FILE` in launchd
 (after asking) one line in `~/.zshrc` for xcodebuild in new shells. `start` then says whether CI
 has filled the cache for the repository and this Mac's Xcode, and `warmbuild run -- xcodebuild …`
 ends with what the cache saved (`warmbuild status` shows the last build). Swift files hit what CI
-compiled only on Xcode 27; on Xcode 26 only Clang modules do (see *Requirements*).
+compiled only on Xcode 27; on Xcode 26 only Clang modules do (see _Requirements_).
 
 For AI coding agents, `skills/warmbuild/SKILL.md` is a skill (copy it to `~/.claude/skills/warmbuild/`
 or a repository's `.claude/skills/warmbuild/`), and `skills/warmbuild/AGENTS-snippet.md` is the same
@@ -260,25 +260,25 @@ the checkout path the cache was filled from (fixed on hosted runners); Xcode 27 
 
 ## Reference
 
-| Input | Default | |
-| --- | --- | --- |
-| `url` | the Warmbuild cache API | Cache API URL |
-| `token` | none | A Warmbuild API token, for runners without GitHub OIDC |
-| `workspace` | `$GITHUB_WORKSPACE` | The checkout directory, when `actions/checkout` uses `path:` |
-| `build` | the job's id | A name for this build, unique in the workflow, when one job runs several (a matrix), for example `${{ matrix.scheme }}`. On a fresh runner the cache fetches what the last build of the same name used before Xcode asks for it (with GitHub OIDC only: a job that signs in with `token` names no repository, and gets its entries as Xcode asks). |
-| `packages` | `true` | `false` turns off saving and restoring `SourcePackages` (GitHub OIDC only) |
-| `report` | `true` | `false` skips the CI report (summary and upload) |
-| `report-budget` | `90` | Seconds the post step may spend reading result bundles; the rest is skipped and named |
-| `typecheck` | `true` | `false` turns off type-check timing on pull requests (failures are reported either way) |
-| `typecheck-threshold` | `100` | Milliseconds from which a function or expression is timed |
-| `typecheck-warn` | `1000` | Milliseconds from which changed code counts as slow (a warning on the pull request) |
-| `typecheck-max-files` | `60` | Leave out a changed target with more unchanged Swift files than this |
+| Input                 | Default                 |                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`                 | the Warmbuild cache API | Cache API URL                                                                                                                                                                                                                                                                                                                                      |
+| `token`               | none                    | A Warmbuild API token, for runners without GitHub OIDC                                                                                                                                                                                                                                                                                             |
+| `workspace`           | `$GITHUB_WORKSPACE`     | The checkout directory, when `actions/checkout` uses `path:`                                                                                                                                                                                                                                                                                       |
+| `build`               | the job's id            | A name for this build, unique in the workflow, when one job runs several (a matrix), for example `${{ matrix.scheme }}`. On a fresh runner the cache fetches what the last build of the same name used before Xcode asks for it (with GitHub OIDC only: a job that signs in with `token` names no repository, and gets its entries as Xcode asks). |
+| `packages`            | `true`                  | `false` turns off saving and restoring `SourcePackages` (GitHub OIDC only)                                                                                                                                                                                                                                                                         |
+| `report`              | `true`                  | `false` skips the CI report (summary and upload)                                                                                                                                                                                                                                                                                                   |
+| `report-budget`       | `90`                    | Seconds the post step may spend reading result bundles; the rest is skipped and named                                                                                                                                                                                                                                                              |
+| `typecheck`           | `true`                  | `false` turns off type-check timing on pull requests (failures are reported either way)                                                                                                                                                                                                                                                            |
+| `typecheck-threshold` | `100`                   | Milliseconds from which a function or expression is timed                                                                                                                                                                                                                                                                                          |
+| `typecheck-warn`      | `1000`                  | Milliseconds from which changed code counts as slow (a warning on the pull request)                                                                                                                                                                                                                                                                |
+| `typecheck-max-files` | `60`                    | Leave out a changed target with more unchanged Swift files than this                                                                                                                                                                                                                                                                               |
 
-| Output | |
-| --- | --- |
-| `enabled` | `true` when the cache is in use |
-| `xcconfig` | path of the generated xcconfig |
-| `stats` | path of a JSON file with the cache counters |
+| Output     |                                             |
+| ---------- | ------------------------------------------- |
+| `enabled`  | `true` when the cache is in use             |
+| `xcconfig` | path of the generated xcconfig              |
+| `stats`    | path of a JSON file with the cache counters |
 
 What changed in each release: [the changelog](https://warmbuild.dev/docs/changelog/).
 
