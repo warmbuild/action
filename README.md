@@ -123,16 +123,25 @@ targets are in `swift-filter` only. When a selected test target is neither the p
 package's, or the project cannot be read, `xcodebuild` runs everything. Test targets are named
 after their directory (`…Tests`).
 
+With `select-tests-incremental: true`, the Nth push of a pull request selects against the pull
+request's own changes since the last earlier push whose tests passed (its baseline, found from the
+CI reports Warmbuild already holds), not against the merge base. Changes that arrived from the main
+branch between the pushes are not retested: the default branch runs everything. It falls back to
+the merge base when no earlier push passed, the baseline is unknown here or not an ancestor, the
+changes since the baseline would run everything, or they would select more than the merge base
+does. The job summary names the baseline or the reason there is none.
+
 The job summary lists what ran and why; the dashboard shows tests run, minutes saved and misses
 (default-branch failures in a test a merged pull request skipped).
 
-| Selection input       | Default |                                                                                                                           |
-| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `select-tests`        | `false` | `true` selects tests on pull requests                                                                                     |
-| `select-tests-ignore` | none    | Paths that never affect tests, one regular expression per line                                                            |
-| `select-tests-always` | none    | Targets or `Target/Suite` ids to run on every pull request                                                                |
-| `select-tests-sample` | `0.05`  | Share of the other test files to run anyway                                                                               |
-| `select-tests-scheme` | none    | The scheme `xcodebuild test` runs; `only-testing` names only its test targets (default: every test target of the project) |
+| Selection input            | Default |                                                                                                                           |
+| -------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `select-tests`             | `false` | `true` selects tests on pull requests                                                                                     |
+| `select-tests-ignore`      | none    | Paths that never affect tests, one regular expression per line                                                            |
+| `select-tests-always`      | none    | Targets or `Target/Suite` ids to run on every pull request                                                                |
+| `select-tests-sample`      | `0.05`  | Share of the other test files to run anyway                                                                               |
+| `select-tests-incremental` | `false` | `true` compares each push with the last earlier push whose tests passed (see below)                                       |
+| `select-tests-scheme`      | none    | The scheme `xcodebuild test` runs; `only-testing` names only its test targets (default: every test target of the project) |
 
 | Selection output |                                                                                                            |
 | ---------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -283,5 +292,5 @@ the checkout path the cache was filled from (fixed on hosted runners); Xcode 27 
 What changed in each release: [the changelog](https://warmbuild.dev/docs/changelog/).
 
 This repository holds released builds only. MIT licensed; the bundled client in
-`action/client/warmbuild.mjs` includes third-party packages under their own licenses (MIT,
+`apps/action/client/warmbuild.mjs` includes third-party packages under their own licenses (MIT,
 Apache-2.0, BSD-3-Clause), whose notices are kept at the end of that file.

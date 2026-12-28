@@ -29,6 +29,7 @@ const selectionArguments = (selectionFile) => [
   ...(input("url") ? ["--url", input("url")] : []),
   "--sample",
   input("select-tests-sample") || "0.05",
+  ...(input("select-tests-incremental") === "true" ? ["--incremental"] : []),
   // `--flag=value`: a value that starts with "-" would be read as another flag.
   ...inputLines("select-tests-ignore").map((pattern) => `--ignore=${pattern}`),
   ...inputLines("select-tests-always").map((id) => `--always=${id}`),

@@ -64,6 +64,10 @@ inputs:
     description: "The scheme `xcodebuild test` runs: -only-testing names only its test targets, read from project.yml or the shared .xcscheme (default: every test target of the project). Swift package test targets go to swift-filter."
     required: false
     default: ""
+  select-tests-incremental:
+    description: "'true' compares each push of a pull request with the last earlier push whose tests passed, instead of the merge base, so a push reruns only what it changed since. Falls back to the merge base when there is no such push, it cannot be compared, or the comparison would select more. The job summary names the baseline. Needs a Warmbuild connection."
+    required: false
+    default: "false"
   select-tests-sample:
     description: Share of the other test files to run anyway, so every test runs on some pull requests
     required: false
@@ -83,5 +87,5 @@ outputs:
     description: With select-tests, a `swift test --filter` pattern for the selected tests (empty when everything runs)
 runs:
   using: node24
-  main: action/main.mjs
-  post: action/post.mjs
+  main: src/main.mjs
+  post: src/post.mjs

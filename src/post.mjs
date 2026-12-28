@@ -7,7 +7,7 @@ process.on("uncaughtException", (e) => {
   process.exit(0);
 });
 
-const client = join(import.meta.dirname, "client", "warmbuild.mjs");
+const client = join(import.meta.dirname, "..", "client", "warmbuild.mjs");
 const state = (name) => process.env[`STATE_${name}`] ?? "";
 const pid = state("pid");
 if (!pid) process.exit(0);

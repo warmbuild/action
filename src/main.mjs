@@ -27,7 +27,7 @@ const MAX_SOCKET_HOME_LENGTH = 80;
 const PACKAGE_RESTORE_TIMEOUT_MS = 90_000;
 
 const here = import.meta.dirname;
-const client = join(here, "client", "warmbuild.mjs");
+const client = join(here, "..", "client", "warmbuild.mjs");
 const temp = process.env.RUNNER_TEMP ?? "/tmp";
 const home = join(temp, "warmbuild");
 const paths = {

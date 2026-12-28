@@ -57,4 +57,4 @@ runs:
         INPUT_WORKSPACE: ${{ inputs.workspace }}
         INPUT_EXTRA_KEY: ${{ inputs.extra-key }}
         INPUT_URL: ${{ inputs.url }}
-      run: node "$GITHUB_ACTION_PATH/../action/step-cache.mjs"
+      run: node "$GITHUB_ACTION_PATH/../src/step-cache.mjs"

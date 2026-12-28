@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-const client = join(import.meta.dirname, "client", "warmbuild.mjs");
+const client = join(import.meta.dirname, "..", "client", "warmbuild.mjs");
 const input = (name) => (process.env[`INPUT_${name}`] ?? "").trim();
 const append = (file, line) => {
   try {

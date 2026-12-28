@@ -3,7 +3,7 @@
 #   curl -fsSL https://warmbuild.dev/install.sh | sh
 set -eu
 
-version="1.14.4"
+version="1.15.0"
 repo="warmbuild/action"
 base="${WARMBUILD_DOWNLOAD_URL:-https://github.com/$repo/releases/download/v$version}"
 latest="${WARMBUILD_LATEST_URL:-https://github.com/$repo/releases/latest/download}"
